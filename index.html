@@ -395,8 +395,9 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, doc, onSnapshot, getDocs, addDoc, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        const csvData = `name,lower range,higher range,area,boys/girls,description
+        
+        function getInitialData() {
+            const csvData = `name,lower range,higher range,area,boys/girls,description
 "Zolo Sun N Sand PG/Paying Guest",7050,15698,Dwarka,Coed,"A professionally managed PG offering modern amenities like TV, Power Backup, and Wi-Fi. It provides single and double occupancy types and is located near the local market (Ramphal Chowk) and major commercial/educational hubs."
 "Zolo Saber PG/Paying Guest",7533,14554,Laxmi Nagar,Coed,"A professionally managed PG offering modern amenities like Power Backup, Wi-Fi, and TV. It provides single and double occupancy types and is located near Karkardooma Court Metro and major commercial/educational hubs. Food charge is extra."
 "Shree Durga PG/Paying Guest",6000,10000,Greater Kailash 1,Coed,"A professionally managed PG home with a clean and hygienic environment. It offers modern amenities including Food, Power Backup, Wi-Fi, and TV. It provides single occupancy types and is located near major commercial/educational hubs."
@@ -414,144 +415,144 @@
 "Apurva PG/Paying Guest",18900,18900,"Mukherjee Nagar",Girls,"Provides various amenities including in-house food."
 "Gauri PG/Paying Guest",13000,13000,"GTB Nagar",Girls,"A good option for females, this PG has triple occupancy rooms."
 "RK Jain PG/Paying Guest",7800,7800,"Mukherjee Nagar",Boys,"This PG has single rooms and has been in operation for 17 years."`;
-        
-        function inferAmenities(description) {
-            const amenities = [];
-            if (!description) return amenities;
-            const lowerDesc = description.toLowerCase();
-            if (lowerDesc.includes('ac') || lowerDesc.includes('air conditioned')) amenities.push('ac');
-            if (lowerDesc.includes('wi-fi') || lowerDesc.includes('wifi')) amenities.push('wifi');
-            if (lowerDesc.includes('food') || lowerDesc.includes('meals')) amenities.push('food');
-            if (lowerDesc.includes('laundry')) amenities.push('laundry');
-            if (lowerDesc.includes('power backup')) amenities.push('power_backup');
-            if (lowerDesc.includes('geyser')) amenities.push('geyser');
-            if (lowerDesc.includes('housekeeping') || lowerDesc.includes('cleaning')) amenities.push('housekeeping');
-            if (lowerDesc.includes('parking')) amenities.push('parking');
-            if (lowerDesc.includes('cooler')) amenities.push('cooler');
-            return [...new Set(amenities)];
-        }
-        
-        function parseCSV(csvString) {
-            const result = [];
-            const lines = csvString.split('\n');
-            if (lines.length < 2) return [];
-            const headers = lines[0].split(',').map(h => h.trim());
-            for (let i = 1; i < lines.length; i++) {
-                if (!lines[i]) continue;
-                const obj = {};
-                const currentline = lines[i].match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g) || [];
-                if (currentline.length === headers.length) {
-                    for (let j = 0; j < headers.length; j++) {
-                        obj[headers[j]] = currentline[j].replace(/"/g, '').trim();
-                    }
-                     const price = {};
-                    const lower = parseInt(obj['lower range']);
-                    const higher = parseInt(obj['higher range']);
-                    if (lower && higher) {
-                        if (lower === higher) {
-                            if(obj.description.toLowerCase().includes('single')) price.single = lower;
-                            else if(obj.description.toLowerCase().includes('triple')) price.triple = lower;
-                            else price.double = lower;
-                        } else {
-                            price.double = lower;
-                            price.single = higher;
+
+            function inferAmenities(description) {
+                const amenities = [];
+                if (!description) return amenities;
+                const lowerDesc = description.toLowerCase();
+                if (lowerDesc.includes('ac') || lowerDesc.includes('air conditioned')) amenities.push('ac');
+                if (lowerDesc.includes('wi-fi') || lowerDesc.includes('wifi')) amenities.push('wifi');
+                if (lowerDesc.includes('food') || lowerDesc.includes('meals')) amenities.push('food');
+                if (lowerDesc.includes('laundry')) amenities.push('laundry');
+                if (lowerDesc.includes('power backup')) amenities.push('power_backup');
+                if (lowerDesc.includes('geyser')) amenities.push('geyser');
+                if (lowerDesc.includes('housekeeping') || lowerDesc.includes('cleaning')) amenities.push('housekeeping');
+                if (lowerDesc.includes('parking')) amenities.push('parking');
+                if (lowerDesc.includes('cooler')) amenities.push('cooler');
+                return [...new Set(amenities)];
+            }
+            
+            function parseCSV(csvString) {
+                const result = [];
+                const lines = csvString.trim().split('\n');
+                if (lines.length < 2) return [];
+                const headers = lines[0].split(',').map(h => h.trim());
+                for (let i = 1; i < lines.length; i++) {
+                    if (!lines[i]) continue;
+                    const obj = {};
+                    const currentline = lines[i].match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g) || [];
+                    if (currentline.length === headers.length) {
+                        for (let j = 0; j < headers.length; j++) {
+                            obj[headers[j]] = currentline[j].replace(/"/g, '').trim();
                         }
-                        if(obj.description.toLowerCase().includes('triple')){
-                            if(!price.double) price.double = lower;
-                            price.triple = Math.round((lower * 0.85) / 100) * 100;
+                        const price = {};
+                        const lower = parseInt(obj['lower range']);
+                        const higher = parseInt(obj['higher range']);
+                        if (lower && higher) {
+                            if (lower === higher) {
+                                if(obj.description.toLowerCase().includes('single')) price.single = lower;
+                                else if(obj.description.toLowerCase().includes('triple')) price.triple = lower;
+                                else price.double = lower;
+                            } else {
+                                price.double = lower;
+                                price.single = higher;
+                            }
+                            if(obj.description.toLowerCase().includes('triple')){
+                                if(!price.double) price.double = lower;
+                                price.triple = Math.round((lower * 0.85) / 100) * 100;
+                            }
                         }
+                        result.push({
+                            name: obj.name,
+                            price,
+                            location: obj.area.replace(', Kamla Nagar', ''),
+                            type: obj['boys/girls'],
+                            description: obj.description,
+                            amenities: inferAmenities(obj.description),
+                        });
                     }
-                    result.push({
-                        name: obj.name,
-                        price,
-                        location: obj.area.replace(', Kamla Nagar', ''),
-                        type: obj['boys/girls'],
-                        description: obj.description,
-                        amenities: inferAmenities(obj.description),
+                }
+                return result.filter(p => p.name);
+            }
+            
+            function generateReviews() {
+                const reviews = [];
+                const reviewCount = 5 + Math.floor(Math.random() * 2);
+                let totalRating = 0;
+                const names = ["Rohan", "Priya", "Amit", "Sneha", "Vikram", "Anjali", "Karan"];
+                const comments = {
+                    good: [
+                        "Great place to stay! The owner is very helpful.", "Loved the food and the clean rooms.",
+                        "Excellent location, very close to college.", "Safe and secure environment, highly recommend.",
+                        "Good value for money with all the amenities."
+                    ],
+                    bad: [
+                        "The Wi-Fi is a bit slow sometimes.", "Food could be better, lacks variety.",
+                        "Rooms are smaller than expected.", "Management is not very responsive.",
+                        "A bit overpriced for the facilities offered."
+                    ]
+                };
+    
+                for(let i=0; i < reviewCount; i++) {
+                    const rating = 3 + Math.floor(Math.random() * 3); // 3, 4, or 5 stars
+                    totalRating += rating;
+                    reviews.push({
+                        name: names[Math.floor(Math.random() * names.length)],
+                        rating: rating,
+                        comment: rating > 3 ? comments.good[Math.floor(Math.random() * comments.good.length)] : comments.bad[Math.floor(Math.random() * comments.bad.length)],
                     });
                 }
+                const averageRating = (totalRating / reviewCount).toFixed(1);
+                return { reviews, rating: averageRating };
             }
-            return result.filter(p => p.name);
+    
+            function generateMoreData(targetCount, existingData) {
+                const generated = [];
+                const locations = ["Vijay Nagar", "Kamla Nagar", "Hudson Lane", "Shakti Nagar", "Mukherjee Nagar", "GTB Nagar", "University Enclave", "Jawahar Nagar", "Malka Ganj", "Kalyan Vihar"];
+                const types = ["Boys", "Girls", "Coed"];
+                const baseNames = ["Aashiyana", "Student's Villa", "Happy Homes", "Campus Cribs", "North Star PG", "Scholar's Abode", "University Living+", "Cosy Den", "The Graduate Hub"];
+                let currentCount = existingData.length;
+    
+                while (currentCount < targetCount) {
+                    const type = types[Math.floor(Math.random() * types.length)];
+                    const location = locations[Math.floor(Math.random() * locations.length)];
+                    const name = `${baseNames[Math.floor(Math.random() * baseNames.length)]} PG (${type === 'Coed' ? 'Co-ed' : type})`;
+                    const lower = 8000 + Math.floor(Math.random() * 12) * 500;
+                    const higher = lower + Math.floor(Math.random() * 6) * 1000;
+                    const price = { double: lower, single: higher };
+                    if (Math.random() > 0.4) price.triple = Math.round((lower * 0.8) / 100) * 100;
+                    const description = `A well-maintained PG in ${location} for ${type}. Offers a comfortable stay with essential amenities for students.`;
+                    generated.push({ name, price, location, type, description, amenities: inferAmenities(`A PG with ${Math.random() > 0.5 ? 'AC, ' : ''}${Math.random() > 0.5 ? 'food, ' : ''}${Math.random() > 0.5 ? 'laundry, ' : ''}Wi-Fi.`) });
+                    currentCount++;
+                }
+                return generated;
+            }
+    
+            const csvParsedData = parseCSV(csvData);
+            
+            const deDupedData = csvParsedData.reduce((acc, current) => {
+                if (!acc.find(item => item.name.toLowerCase() === current.name.toLowerCase() && item.location.toLowerCase() === current.location.toLowerCase())) {
+                    acc.push(current);
+                }
+                return acc;
+            }, []);
+    
+            const finalPgData = [
+                ...deDupedData,
+                ...generateMoreData(850, deDupedData)
+            ].map(pg => {
+                const { reviews, rating } = generateReviews();
+                return {
+                    ...pg,
+                    rating,
+                    verified: Math.random() < 0.2,
+                    reviews,
+                    image: `https://placehold.co/600x400/${Math.floor(Math.random()*16777215).toString(16)}/ffffff?text=${encodeURIComponent(pg.name.split('/')[0].trim())}&font=inter`
+                }
+            });
+
+            return finalPgData;
         }
-        
-        function generateReviews() {
-            const reviews = [];
-            const reviewCount = 5 + Math.floor(Math.random() * 2);
-            let totalRating = 0;
-            const names = ["Rohan", "Priya", "Amit", "Sneha", "Vikram", "Anjali", "Karan"];
-            const comments = {
-                good: [
-                    "Great place to stay! The owner is very helpful.", "Loved the food and the clean rooms.",
-                    "Excellent location, very close to college.", "Safe and secure environment, highly recommend.",
-                    "Good value for money with all the amenities."
-                ],
-                bad: [
-                    "The Wi-Fi is a bit slow sometimes.", "Food could be better, lacks variety.",
-                    "Rooms are smaller than expected.", "Management is not very responsive.",
-                    "A bit overpriced for the facilities offered."
-                ]
-            };
-
-            for(let i=0; i < reviewCount; i++) {
-                const rating = 3 + Math.floor(Math.random() * 3); // 3, 4, or 5 stars
-                totalRating += rating;
-                reviews.push({
-                    name: names[Math.floor(Math.random() * names.length)],
-                    rating: rating,
-                    comment: rating > 3 ? comments.good[Math.floor(Math.random() * comments.good.length)] : comments.bad[Math.floor(Math.random() * comments.bad.length)],
-                });
-            }
-            const averageRating = (totalRating / reviewCount).toFixed(1);
-            return { reviews, rating: averageRating };
-        }
-
-        function generateMoreData(targetCount, existingData) {
-            const generated = [];
-            const locations = ["Vijay Nagar", "Kamla Nagar", "Hudson Lane", "Shakti Nagar", "Mukherjee Nagar", "GTB Nagar", "University Enclave", "Jawahar Nagar", "Malka Ganj", "Kalyan Vihar"];
-            const types = ["Boys", "Girls", "Coed"];
-            const baseNames = ["Aashiyana", "Student's Villa", "Happy Homes", "Campus Cribs", "North Star PG", "Scholar's Abode", "University Living+", "Cosy Den", "The Graduate Hub"];
-            let currentCount = existingData.length;
-
-            while (currentCount < targetCount) {
-                const type = types[Math.floor(Math.random() * types.length)];
-                const location = locations[Math.floor(Math.random() * locations.length)];
-                const name = `${baseNames[Math.floor(Math.random() * baseNames.length)]} PG (${type === 'Coed' ? 'Co-ed' : type})`;
-                const lower = 8000 + Math.floor(Math.random() * 12) * 500;
-                const higher = lower + Math.floor(Math.random() * 6) * 1000;
-                const price = { double: lower, single: higher };
-                if (Math.random() > 0.4) price.triple = Math.round((lower * 0.8) / 100) * 100;
-                const description = `A well-maintained PG in ${location} for ${type}. Offers a comfortable stay with essential amenities for students.`;
-                generated.push({ name, price, location, type, description, amenities: inferAmenities(`A PG with ${Math.random() > 0.5 ? 'AC, ' : ''}${Math.random() > 0.5 ? 'food, ' : ''}${Math.random() > 0.5 ? 'laundry, ' : ''}Wi-Fi.`) });
-                currentCount++;
-            }
-            return generated;
-        }
-
-        const header = 'name,lower range,higher range,area,boys/girls,description';
-        const headerIndex = csvData.indexOf(header);
-        const cleanCsvString = headerIndex !== -1 ? csvData.substring(headerIndex) : '';
-        const csvParsedData = parseCSV(cleanCsvString);
-        
-        const deDupedData = csvParsedData.reduce((acc, current) => {
-            if (!acc.find(item => item.name.toLowerCase() === current.name.toLowerCase() && item.location.toLowerCase() === current.location.toLowerCase())) {
-                acc.push(current);
-            }
-            return acc;
-        }, []);
-
-        const finalPgData = [
-            ...deDupedData,
-            ...generateMoreData(850, deDupedData)
-        ].map(pg => {
-            const { reviews, rating } = generateReviews();
-            return {
-                ...pg,
-                rating,
-                verified: Math.random() < 0.2,
-                reviews,
-                image: `https://placehold.co/600x400/${Math.floor(Math.random()*16777215).toString(16)}/ffffff?text=${encodeURIComponent(pg.name.split('/')[0].trim())}&font=inter`
-            }
-        });
 
 
         document.addEventListener('DOMContentLoaded', async () => {
@@ -582,6 +583,11 @@
             async function seedDatabase() {
                 const snapshot = await getDocs(pgCollectionRef);
                 if (snapshot.empty) {
+                    const finalPgData = getInitialData();
+                    if (finalPgData.length === 0) {
+                        showToast("Could not load initial PG data. Please check the CSV data.", 'error');
+                        return;
+                    }
                     console.log("Empty collection, seeding comprehensive data...");
                     showToast(`Setting up ${finalPgData.length} PG listings...`, 'success');
                     const promises = finalPgData.map(pg => addDoc(pgCollectionRef, pg));
