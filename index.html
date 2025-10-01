@@ -561,7 +561,9 @@
             const listingsPerPage = 15;
             
             const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-            const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "dummy", authDomain: "dummy.firebaseapp.com", projectId: "dummy" };
+            const firebaseConfig = typeof __firebase_config !== 'undefined' 
+                ? JSON.parse(__firebase_config) 
+                : { apiKey: "dummy", authDomain: "dummy.firebaseapp.com", projectId: "dummy" };
 
             const app = initializeApp(firebaseConfig);
             const db = getFirestore(app);
@@ -575,7 +577,11 @@
                 }
             } catch (error) {
                 console.error("Authentication failed:", error);
-                showToast("Could not connect to the server.", 'error');
+                 if (firebaseConfig.apiKey === "dummy") {
+                     showToast("Could not connect to the server.", 'error');
+                } else {
+                     showToast("Authentication failed. Please check your Firebase config.", 'error');
+                }
             }
 
             const pgCollectionRef = collection(db, `/artifacts/${appId}/public/data/pg_listings`);
@@ -590,8 +596,14 @@
                     }
                     console.log("Empty collection, seeding comprehensive data...");
                     showToast(`Setting up ${finalPgData.length} PG listings...`, 'success');
-                    const promises = finalPgData.map(pg => addDoc(pgCollectionRef, pg));
-                    await Promise.all(promises);
+                    // Batch writes for performance
+                    const batchPromises = [];
+                    for (let i = 0; i < finalPgData.length; i += 500) {
+                        const batch = finalPgData.slice(i, i + 500);
+                        const batchPromise = batch.map(pg => addDoc(pgCollectionRef, pg));
+                        batchPromises.push(Promise.all(batchPromise));
+                    }
+                    await Promise.all(batchPromises);
                     console.log("Seeding complete.");
                 }
             }
@@ -605,7 +617,7 @@
                 setTimeout(() => {
                     toast.classList.remove('show');
                     setTimeout(() => document.body.removeChild(toast), 300);
-                }, 3000);
+                }, 4000);
             }
 
             const amenityDetails = {
